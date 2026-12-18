@@ -84,11 +84,15 @@ export async function saveToBrowser(d = App.doc, { quiet = false } = {}) {
     const ver = d._edits;
     const data = await serializeDoc(d);
     const rec = { id: d.storeId ||= uid('F'), name: d.name, w: d.w, h: d.h, thumb: thumbOf(d), updated: Date.now(), data };
-    await tx('readwrite', s => s.put(rec));
+    await tx('readwrite', s => s.put(rec)); d._asFail = 0;
     if (!quiet || d._edits === ver) { d.dirty = false; d.emit('dirty'); }
     App.emit('recent'); App.emit('docs');
     if (!quiet) toast(`"${d.name}" disimpan di browser`, 'ok');
-  } catch (e) { console.error(e); if (!quiet) toast('Gagal menyimpan: ' + e.message, 'err', 4000); }
+  } catch (e) {
+    console.error(e);
+    if (!quiet) toast('Gagal menyimpan: ' + e.message, 'err', 4000);
+    else { d.dirty = true; if ((d._asFail = (d._asFail || 0) + 1) < 5) setTimeout(() => autosaveSoon(d, 0), 5000 * d._asFail); }   // autosave tries again
+  }
   if (!quiet) App.emit('busy', false);
 }
 // Autosave: every edit is written to the browser store shortly after it is made.
